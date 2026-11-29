@@ -10,7 +10,17 @@ const demoItems = [
   { id:'d5', name:'Кола', description:'Прохладительный напиток', price:90, category:'Напитки', image:'https://images.unsplash.com/photo-1629203851122-3726ecdf080e?w=900&q=85', available:true }
 ];
 
-const categories = ['Все', 'Пицца', 'Бургеры', 'Закуски', 'Напитки'];
+const categories = [
+  'Все',
+  'Пицца',
+  'Бургеры',
+  'Закуски',
+  'Напитки',
+  'Сеты',
+  'Роллы',
+  'Суши',
+  'Комбо'
+];
 
 function App() {
   const [items, setItems] = useState(demoItems);
