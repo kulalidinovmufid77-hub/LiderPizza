@@ -20,6 +20,7 @@ const categories = [
   'Роллы',
   'Суши',
   'Комбо',
+  'Шаурма',
   'Хот-доги'
 ];
 
@@ -107,6 +108,7 @@ async function saveItem(e) {
     const form = new FormData(e.currentTarget);
     const file = form.get('photo');
     const isPizza = form.get('category') === 'Пицца';
+    const isShawarma = form.get('category') === 'Шаурма';
 
     let image_url = editing?.image_url || editing?.image || '';
 
@@ -126,17 +128,21 @@ async function saveItem(e) {
     }
 
     const record = {
-      name: form.get('name').trim(),
-      description: form.get('description').trim(),
-      price: isPizza
-        ? Number(form.get('price_35') || 0)
-        : Number(form.get('price')),
-      price_35: isPizza ? Number(form.get('price_35') || 0) : null,
-      price_40: isPizza ? Number(form.get('price_40') || 0) : null,
-      category: form.get('category'),
-      image_url,
-      available: true
-    };
+  name: form.get('name').trim(),
+  description: form.get('description').trim(),
+  price: isPizza
+    ? Number(form.get('price_35') || 0)
+    : isShawarma
+      ? Number(form.get('price_large') || 0)
+      : Number(form.get('price')),
+  price_35: isPizza ? Number(form.get('price_35') || 0) : null,
+  price_40: isPizza ? Number(form.get('price_40') || 0) : null,
+  price_large: isShawarma ? Number(form.get('price_large') || 0) : null,
+  price_classic: isShawarma ? Number(form.get('price_classic') || 0) : null,
+  category: form.get('category'),
+  image_url,
+  available: true
+};
 
     if (
       !record.name ||
@@ -223,14 +229,20 @@ async function deleteItem(item) {
   <div className="food-bottom">
     <strong>
       {item.category === 'Пицца' ? (
-        <>
-          35 см — {item.price_35 ?? item.price} сом
-          <br />
-          40 см — {item.price_40 ?? '—'} сом
-        </>
-           ) : (
-        <>{item.price} сом</>
-      )}
+  <>
+    35 см — {item.price_35 ?? item.price} сом
+    <br />
+    40 см — {item.price_40 ?? '—'} сом
+  </>
+) : item.category === 'Шаурма' ? (
+  <>
+    Большая — {item.price_large ?? item.price} сом
+    <br />
+    Классическая — {item.price_classic ?? '—'} сом
+  </>
+) : (
+  <>{item.price} сом</>
+)}
     </strong>
 
     {session && (
@@ -326,41 +338,65 @@ async function deleteItem(item) {
         </label>
 
         {formCategory === 'Пицца' ? (
-          <div className="form-split">
-            <label>
-              Цена 35 см, сом
-              <input
-                name="price_35"
-                type="number"
-                min="0"
-                defaultValue={editing.price_35 ?? editing.price ?? ''}
-                required
-              />
-            </label>
+  <div className="form-split">
+    <label>
+      Цена 35 см, сом
+      <input
+        name="price_35"
+        type="number"
+        min="0"
+        defaultValue={editing.price_35 ?? editing.price ?? ''}
+        required
+      />
+    </label>
 
-            <label>
-              Цена 40 см, сом
-              <input
-                name="price_40"
-                type="number"
-                min="0"
-                defaultValue={editing.price_40 ?? ''}
-                required
-              />
-            </label>
-          </div>
-        ) : (
-          <label>
-            Цена, сом
-            <input
-              name="price"
-              type="number"
-              min="0"
-              defaultValue={editing.price ?? ''}
-              required
-            />
-          </label>
-        )}
+    <label>
+      Цена 40 см, сом
+      <input
+        name="price_40"
+        type="number"
+        min="0"
+        defaultValue={editing.price_40 ?? ''}
+        required
+      />
+    </label>
+  </div>
+) : formCategory === 'Шаурма' ? (
+  <div className="form-split">
+    <label>
+      Большая, сом
+      <input
+        name="price_large"
+        type="number"
+        min="0"
+        defaultValue={editing.price_large ?? ''}
+        required
+      />
+    </label>
+
+    <label>
+      Классическая, сом
+      <input
+        name="price_classic"
+        type="number"
+        min="0"
+        defaultValue={editing.price_classic ?? ''}
+        required
+      />
+    </label>
+  </div>
+) : (
+  <label>
+    Цена, сом
+    <input
+      name="price"
+      type="number"
+      min="0"
+      defaultValue={editing.price ?? ''}
+      required
+    />
+  </label>
+)}
 
         <label className="upload-label">
           <Upload size={18} /> Загрузить новую фотографию
