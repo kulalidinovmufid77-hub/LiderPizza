@@ -33,6 +33,7 @@ function App() {
   const [password, setPassword] = useState('');
   const [loginError, setLoginError] = useState('');
   const [editing, setEditing] = useState(null);
+  const [formCategory, setFormCategory] = useState('Пицца');
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState('');
   const configured = Boolean(supabase);
@@ -91,40 +92,79 @@ console.log('CONFIGURED:', configured);
 
   async function signOut() { await supabase?.auth.signOut(); setSession(null); }
 
-  async function saveItem(e) {
-    e.preventDefault();
-    if (!supabase || !session) { setNotice('Для сохранения подключите базу данных и войдите как администратор.'); return; }
-    setBusy(true);
-    const form = new FormData(e.currentTarget);
-    const file = form.get('photo');
-    let image_url = editing?.image_url || editing?.image || '';
-    try {
-      if (file && file.size) {
-        const ext = file.name.split('.').pop();
-        const path = `${crypto.randomUUID()}.${ext}`;
-        const { error: uploadError } = await supabase.storage.from('menu-photos').upload(path, file, { upsert:false });
-        if (uploadError) throw uploadError;
-        image_url = supabase.storage.from('menu-photos').getPublicUrl(path).data.publicUrl;
-      }
-      const record = {
-        name: form.get('name').trim(),
-        description: form.get('description').trim(),
-        price: Number(form.get('price')),
-        category: form.get('category'),
-        image_url,
-        available: true
-      };
-      if (!record.name || !Number.isFinite(record.price) || record.price < 0) throw new Error('Проверьте название и цену.');
-      const result = editing?.id
-        ? await supabase.from('menu_items').update(record).eq('id', editing.id)
-        : await supabase.from('menu_items').insert(record);
-      if (result.error) throw result.error;
-      setEditing(null); setNotice('Изменения сохранены!'); await loadItems();
-    } catch (err) { setNotice(err.message || 'Ошибка сохранения.'); }
-    finally { setBusy(false); }
+  
+async function saveItem(e) {
+  e.preventDefault();
+
+  if (!supabase || !session) {
+    setNotice('Для сохранения подключите базу данных и войдите как администратор.');
+    return;
   }
 
-  async function deleteItem(item) {
+  setBusy(true);
+
+  try {
+    const form = new FormData(e.currentTarget);
+    const file = form.get('photo');
+    const isPizza = form.get('category') === 'Пицца';
+
+    let image_url = editing?.image_url || editing?.image || '';
+
+    if (file && file.size > 0) {
+      const fileName = `${Date.now()}-${file.name}`;
+      const { error: uploadError } = await supabase.storage
+        .from('menu-photos')
+        .upload(fileName, file);
+
+      if (uploadError) throw uploadError;
+
+      const { data: imageData } = supabase.storage
+        .from('menu-photos')
+        .getPublicUrl(fileName);
+
+      image_url = imageData.publicUrl;
+    }
+
+    const record = {
+      name: form.get('name').trim(),
+      description: form.get('description').trim(),
+      price: isPizza
+        ? Number(form.get('price_35') || 0)
+        : Number(form.get('price')),
+      price_35: isPizza ? Number(form.get('price_35') || 0) : null,
+      price_40: isPizza ? Number(form.get('price_40') || 0) : null,
+      category: form.get('category'),
+      image_url,
+      available: true
+    };
+
+    if (
+      !record.name ||
+      !Number.isFinite(record.price) ||
+      record.price < 0 ||
+      (isPizza && (!Number.isFinite(record.price_40) || record.price_40 < 0))
+    ) {
+      throw new Error('Проверьте название и цены.');
+    }
+
+    const result = editing?.id
+      ? await supabase.from('menu_items').update(record).eq('id', editing.id)
+      : await supabase.from('menu_items').insert(record);
+
+    if (result.error) throw result.error;
+
+    setEditing(null);
+    setNotice('Изменения сохранены!');
+    await loadItems();
+
+  } catch (err) {
+    setNotice(err.message || 'Ошибка сохранения.');
+    } finally {
+    setBusy(false);
+  }
+}
+
+async function deleteItem(item) {
     if (!confirm(`Удалить «${item.name}»?`)) return;
     const { error } = await supabase.from('menu_items').delete().eq('id', item.id);
     if (error) setNotice('Не удалось удалить блюдо. Проверьте права администратора.');
@@ -175,8 +215,37 @@ console.log('CONFIGURED:', configured);
         {isDemo && <div className="demo-note">Демонстрационный режим: блюда ниже — примеры. Подключите базу данных, чтобы управлять настоящим меню.</div>}
         <div className="food-grid">{visible.map(item=><article className="food-card" key={item.id}>
           <div className="food-image"><img src={item.image || 'https://placehold.co/700x500?text=Lider+Pizza'} alt={item.name}/><span className="food-tag">{item.category}</span>{session && <button className="edit-float" onClick={()=>setEditing(item)} aria-label="Редактировать"><Pencil size={16}/></button>}</div>
-          <div className="food-info"><h3>{item.name}</h3><p>{item.description}</p><div className="food-bottom"><strong>{item.price} <small>сом</small></strong>{session && <button className="delete-btn" onClick={()=>deleteItem(item)} title="Удалить"><Trash2 size={16}/></button>}</div></div>
-        </article>)}</div>
+          
+<div className="food-info">
+  <h3>{item.name}</h3>
+  <p>{item.description}</p>
+
+  <div className="food-bottom">
+    <strong>
+      {item.category === 'Пицца' ? (
+        <>
+          35 см — {item.price_35 ?? item.price} сом
+          <br />
+          40 см — {item.price_40 ?? '—'} сом
+        </>
+           ) : (
+        <>{item.price} сом</>
+      )}
+    </strong>
+
+    {session && (
+      <button
+        className="delete-btn"
+        onClick={() => deleteItem(item)}
+        title="Удалить"
+      >
+        <Trash2 size={16} />
+      </button>
+    )}
+  </div>
+</div>
+</article>)}</div>
+
         {visible.length===0 && <div className="empty">Ничего не найдено. Попробуйте другое название.</div>}
       </section>
     </main>
@@ -185,7 +254,13 @@ console.log('CONFIGURED:', configured);
     {adminOpen && <div className="overlay" onMouseDown={e=>{if(e.target===e.currentTarget)setAdminOpen(false)}}><section className="admin-modal">
       <button className="close" onClick={()=>setAdminOpen(false)}><X/></button>
       {!session ? <><div className="modal-icon"><LogIn/></div><span className="eyebrow">LIDER PIZZA · ПАНЕЛЬ УПРАВЛЕНИЯ</span><h2>Вход для сотрудников</h2><p className="modal-sub">Войдите, чтобы менять цены, фотографии и позиции меню.</p><form onSubmit={signIn} className="login-form"><label>Email<input type="email" value={email} onChange={e=>setEmail(e.target.value)} required placeholder="name@example.com"/></label><label>Пароль<input type="password" value={password} onChange={e=>setPassword(e.target.value)} required placeholder="Ваш пароль"/></label>{loginError && <p className="error">{loginError}</p>}<button className="primary-btn">Войти в панель</button></form>{!configured && <p className="setup-hint">Для входа сначала нужно подключить Supabase. Шаги — в README.</p>}</>
-      : <><span className="eyebrow">УПРАВЛЕНИЕ</span><h2>Редактировать меню</h2><p className="modal-sub">Изменения сразу появятся у посетителей сайта.</p><button className="primary-btn add-btn" onClick={()=>setEditing({name:'',description:'',price:'',category:'Пицца',image:''})}><Plus size={18}/> Добавить блюдо</button><div className="admin-list">
+      : <><span className="eyebrow">УПРАВЛЕНИЕ</span><h2>Редактировать меню</h2><p className="modal-sub">Изменения сразу появятся у посетителей сайта.</p><button
+  className="primary-btn add-btn"
+  onClick={() => {
+    setFormCategory('Пицца');
+    setEditing({name:'', description:'', price:'', category:'Пицца', image:''});
+  }}
+><Plus size={18}/> Добавить блюдо</button><div className="admin-list">
   {items.map(item => (
     <div className="admin-row" key={item.id}>
       <img src={item.image} alt="" />
@@ -200,9 +275,12 @@ console.log('CONFIGURED:', configured);
 <button onClick={() => moveItem(item, 1)}>
   ↓
 </button>
-      <button onClick={() => setEditing(item)}>
-        <Pencil size={16}/>
-      </button>
+      <button onClick={() => {
+  setFormCategory(item.category || 'Пицца');
+  setEditing(item);
+}}>
+  <Pencil size={16}/>
+</button>
       <button onClick={() => deleteItem(item)}>
         <Trash2 size={16}/>
       </button>
@@ -215,12 +293,100 @@ console.log('CONFIGURED:', configured);
 </>}
 </section></div>}
 
+
 {editing &&
- <div className="overlay"><section className="admin-modal edit-modal"><button className="close" onClick={()=>setEditing(null)}><X/></button><span className="eyebrow">КАРТОЧКА БЛЮДА</span><h2>{editing.id?'Изменить блюдо':'Новое блюдо'}</h2><form className="login-form" onSubmit={saveItem}><label>Название<input name="name" defaultValue={editing.name} required/></label><label>Описание<textarea name="description" defaultValue={editing.description}/></label><div className="form-split"><label>Цена, сом<input name="price" type="number" min="0" step="1" defaultValue={editing.price} required/></label><label>Категория<select name="category" defaultValue={editing.category || 'Пицца'}>{categories.filter(x=>x!=='Все').map(x=><option key={x}>{x}</option>)}</select></label></div><label className="upload-label"><Upload size={18}/> Загрузить новую фотографию<input name="photo" type="file" accept="image/*"/></label>{editing.image && <img className="preview" src={editing.image} alt="Текущая фотография"/>}<button className="primary-btn" disabled={busy}>{busy?'Сохраняем...':'Сохранить изменения'}</button></form></section></div>}
-    {notice && <div className="toast" onClick={()=>setNotice('')}>{notice} <X size={15}/></div>}
-  </div>;
-  }
+  <div className="overlay">
+    <section className="admin-modal edit-modal">
+      <button className="close" onClick={() => setEditing(null)}><X /></button>
+      <span className="eyebrow">КАРТОЧКА БЛЮДА</span>
+      <h2>{editing.id ? 'Изменить блюдо' : 'Новое блюдо'}</h2>
 
+      <form className="login-form" onSubmit={saveItem}>
+        <label>
+          Название
+          <input name="name" defaultValue={editing.name} required />
+        </label>
 
+        <label>
+          Описание
+          <textarea name="description" defaultValue={editing.description} />
+        </label>
+
+        <label>
+          Категория
+          <select
+  name="category"
+  value={formCategory}
+  onChange={(e) => setFormCategory(e.target.value)}
+>
+            {categories.filter(x => x !== 'Все').map(x => (
+              <option key={x}>{x}</option>
+            ))}
+          </select>
+        </label>
+
+        {formCategory === 'Пицца' ? (
+          <div className="form-split">
+            <label>
+              Цена 35 см, сом
+              <input
+                name="price_35"
+                type="number"
+                min="0"
+                defaultValue={editing.price_35 ?? editing.price ?? ''}
+                required
+              />
+            </label>
+
+            <label>
+              Цена 40 см, сом
+              <input
+                name="price_40"
+                type="number"
+                min="0"
+                defaultValue={editing.price_40 ?? ''}
+                required
+              />
+            </label>
+          </div>
+        ) : (
+          <label>
+            Цена, сом
+            <input
+              name="price"
+              type="number"
+              min="0"
+              defaultValue={editing.price ?? ''}
+              required
+            />
+          </label>
+        )}
+
+        <label className="upload-label">
+          <Upload size={18} /> Загрузить новую фотографию
+          <input name="photo" type="file" accept="image/*" />
+        </label>
+
+        {editing.image && (
+          <img className="preview" src={editing.image} alt="Текущая фотография" />
+        )}
+
+        <button className="primary-btn" disabled={busy}>
+          {busy ? 'Сохраняем...' : 'Сохранить изменения'}
+
+        </button>
+      </form>
+    </section>
+  </div>
+}
+
+{notice && (
+  <div className="toast" onClick={() => setNotice('')}>
+    {notice} <X size={15} />
+  </div>
+)}
+
+</div>;
+}
 
 export default App;
