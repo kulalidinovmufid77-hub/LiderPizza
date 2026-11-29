@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { supabase } from './supabase';
-import { ShoppingBag, Search, Plus, Pencil, Trash2, LogIn, LogOut, X, Upload, Pizza, Menu as MenuIcon } from 'lucide-react';
+import { ShoppingBag, Search, Plus, Pencil, Trash2, LogIn, LogOut, X, Upload, Pizza, Menu as MenuIcon, Instagram } from 'lucide-react';
 
 const demoItems = [
   { id:'d1', name:'Пицца Пепперони', description:'Томатный соус, сыр моцарелла, пепперони', price:450, category:'Пицца', image:'https://images.unsplash.com/photo-1628840042765-356cda07504e?w=900&q=85', available:true },
@@ -37,6 +37,10 @@ function App() {
   const [formCategory, setFormCategory] = useState('Пицца');
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState('');
+  const [cart, setCart] = useState([]);
+const [cartOpen, setCartOpen] = useState(false);
+const [address, setAddress] = useState('');
+const [selectedVariants, setSelectedVariants] = useState({});
   const configured = Boolean(supabase);
   console.log('SUPABASE:', supabase);
 console.log('CONFIGURED:', configured);
@@ -203,11 +207,40 @@ async function deleteItem(item) {
 }
 
   const isDemo = !configured;
-  return <div className="app">
+
+const cartTotal = cart.reduce(
+  (sum, item) => sum + Number(item.price || 0) * item.quantity,
+  0
+);
+
+return <div className="app">
     <header className="topbar">
-      <a className="brand" href="#"><span className="brand-mark"><Pizza size={25}/></span><span>LIDER<span className="brand-orange">PIZZA</span><small>ВКУС, КОТОРЫЙ ОБЪЕДИНЯЕТ</small></span></a>
-      <div className="header-actions"><span className="open-label"><i/> Принимаем заказы</span><button className="admin-link" onClick={() => setAdminOpen(true)}><LogIn size={17}/> Для сотрудников</button></div>
-    </header>
+  <a className="brand" href="#">
+    <span className="brand-mark"><Pizza size={25}/></span>
+    <span>
+      LIDER<span className="brand-orange">PIZZA</span>
+      <small>ВКУС, КОТОРЫЙ ОБЪЕДИНЯЕТ</small>
+    </span>
+  </a>
+
+  <div className="header-actions">
+    <span className="open-label"><i/> Принимаем заказы</span>
+
+    <a
+      href="https://www.instagram.com/lider_pizza.kyzyl.kyia/"
+      target="_blank"
+      rel="noreferrer"
+      className="admin-link"
+      style={{ textDecoration: 'none' }}
+    >
+      <Instagram size={18}/> Instagram
+    </a>
+
+    <button className="admin-link" onClick={() => setAdminOpen(true)}>
+      <LogIn size={17}/> Для сотрудников
+    </button>
+  </div>
+</header>
 
     <main>
       <section className="hero">
@@ -217,7 +250,26 @@ async function deleteItem(item) {
 
       <section className="menu-section" id="menu">
         <div className="section-heading"><div><span className="eyebrow">ЧТО СЕГОДНЯ ПОПРОБУЕМ?</span><h2>Наше меню</h2></div><div className="search-box"><Search size={18}/><input value={search} onChange={e=>setSearch(e.target.value)} placeholder="Найти блюдо..."/></div></div>
-        <nav className="categories">{categories.map(c=><button key={c} className={category===c?'active':''} onClick={()=>setCategory(c)}>{c}</button>)}</nav>
+       <div style={{ display: 'flex', justifyContent: 'flex-end', margin: '20px 0' }}>
+  <button
+    className="primary-btn"
+    onClick={() => setCartOpen(true)}
+  >
+    🛒 Корзина ({cart.reduce((sum, item) => sum + item.quantity, 0)})
+  </button>
+</div>
+
+<nav className="categories">
+  {categories.map(c => (
+    <button
+      key={c}
+      className={category === c ? 'active' : ''}
+      onClick={() => setCategory(c)}
+    >
+      {c}
+    </button>
+  ))}
+</nav>
         {isDemo && <div className="demo-note">Демонстрационный режим: блюда ниже — примеры. Подключите базу данных, чтобы управлять настоящим меню.</div>}
         <div className="food-grid">{visible.map(item=><article className="food-card" key={item.id}>
           <div className="food-image"><img src={item.image || 'https://placehold.co/700x500?text=Lider+Pizza'} alt={item.name}/><span className="food-tag">{item.category}</span>{session && <button className="edit-float" onClick={()=>setEditing(item)} aria-label="Редактировать"><Pencil size={16}/></button>}</div>
@@ -226,36 +278,133 @@ async function deleteItem(item) {
   <h3>{item.name}</h3>
   <p>{item.description}</p>
 
-  <div className="food-bottom">
-    <strong>
-      {item.category === 'Пицца' ? (
-  <>
-    35 см — {item.price_35 ?? item.price} сом
-    <br />
-    40 см — {item.price_40 ?? '—'} сом
-  </>
-) : item.category === 'Шаурма' ? (
-  <>
-    Большая — {item.price_large ?? item.price} сом
-    <br />
-    Классическая — {item.price_classic ?? '—'} сом
-  </>
-) : (
-  <>{item.price} сом</>
-)}
-    </strong>
-
-    {session && (
-      <button
-        className="delete-btn"
-        onClick={() => deleteItem(item)}
-        title="Удалить"
-      >
-        <Trash2 size={16} />
-      </button>
+  
+<div className="food-bottom">
+  <div>
+    {item.category === 'Пицца' ? (
+      <>
+        <strong>Размер пиццы:</strong>
+        <div style={{ display: 'flex', gap: 8, margin: '8px 0' }}>
+          {[35, 40].map(size => (
+            <button
+              key={size}
+              className="admin-link"
+              style={{
+                border: '1px solid #ff6b00',
+                background:
+                  (selectedVariants[item.id] || 35) === size
+                    ? '#ff6b00'
+                    : 'transparent',
+                color: 'white'
+              }}
+              onClick={() =>
+                setSelectedVariants(prev => ({
+                  ...prev,
+                  [item.id]: size
+                }))
+              }
+            >
+              {size} см
+            </button>
+          ))}
+        </div>
+        <strong>
+          {(selectedVariants[item.id] || 35) === 35
+            ? item.price_35 ?? item.price
+            : item.price_40} сом
+        </strong>
+      </>
+    ) : item.category === 'Шаурма' ? (
+      <>
+        <strong>Выбери шаурму:</strong>
+        <div style={{ display: 'flex', gap: 8, margin: '8px 0' }}>
+          {['large', 'classic'].map(size => (
+            <button
+              key={size}
+              className="admin-link"
+              style={{
+                border: '1px solid #ff6b00',
+                background:
+                  (selectedVariants[item.id] || 'large') === size
+                    ? '#ff6b00'
+                    : 'transparent',
+                color: 'white'
+              }}
+              onClick={() =>
+                setSelectedVariants(prev => ({
+                  ...prev,
+                  [item.id]: size
+                }))
+              }
+            >
+              {size === 'large' ? 'Большая' : 'Классическая'}
+            </button>
+          ))}
+        </div>
+        <strong>
+          {(selectedVariants[item.id] || 'large') === 'large'
+            ? item.price_large ?? item.price
+            : item.price_classic} сом
+        </strong>
+      </>
+    ) : (
+      <strong>{item.price} сом</strong>
     )}
   </div>
+
+  {!session && (
+    <button
+      className="primary-btn"
+      onClick={() => {
+        const variant =
+          item.category === 'Пицца'
+            ? selectedVariants[item.id] || 35
+            : item.category === 'Шаурма'
+              ? selectedVariants[item.id] || 'large'
+              : null;
+
+        const price =
+          item.category === 'Пицца'
+            ? variant === 35 ? item.price_35 ?? item.price : item.price_40
+            : item.category === 'Шаурма'
+              ? variant === 'large' ? item.price_large ?? item.price : item.price_classic
+              : item.price;
+
+        if (price == null || price === '') {
+          setNotice('Цена этого размера не указана');
+          return;
+        }
+
+        setCart(prev => [
+          ...prev,
+          {
+            ...item,
+            price: Number(price),
+            variant,
+            quantity: 1,
+            cartId: `${item.id}-${variant || 'default'}-${Date.now()}`
+          }
+        ]);
+
+        setNotice('Добавлено в корзину');
+      }}
+    >
+      + В корзину
+    </button>
+  )}
+
+  {session && (
+    <button
+      className="delete-btn"
+      onClick={() => deleteItem(item)}
+      title="Удалить"
+    >
+      <Trash2 size={16} />
+    </button>
+  )}
 </div>
+</div>
+
 </article>)}</div>
 
         {visible.length===0 && <div className="empty">Ничего не найдено. Попробуйте другое название.</div>}
@@ -416,7 +565,129 @@ async function deleteItem(item) {
   </div>
 }
 
+
+{cartOpen && (
+  <div className="overlay">
+    <section className="admin-modal">
+      <button
+        className="close"
+        onClick={() => setCartOpen(false)}
+      >
+        <X />
+      </button>
+
+      <h2>🛒 Моя корзина</h2>
+
+      {cart.length === 0 ? (
+        <p>Корзина пока пустая.</p>
+      ) : (
+        <>
+          
+{cart.map(item => (
+  <div className="admin-row" key={item.cartId || item.id}>
+    <img src={item.image} alt="" />
+
+    <div>
+      <b>{item.name}</b>
+      <small>
+        {item.variant === 35 || item.variant === 40
+          ? `${item.variant} см`
+          : item.variant === 'large'
+            ? 'Большая'
+            : item.variant === 'classic'
+              ? 'Классическая'
+              : ''}
+        {' — '}
+        {item.price} сом × {item.quantity}
+      </small>
+    </div>
+
+    <button onClick={() =>
+      setCart(prev => prev.map(x =>
+        (x.cartId || x.id) === (item.cartId || item.id)
+          ? { ...x, quantity: x.quantity + 1 }
+          : x
+      ))
+    }>+</button>
+
+    <button onClick={() =>
+      setCart(prev => prev
+        .map(x =>
+          (x.cartId || x.id) === (item.cartId || item.id)
+            ? { ...x, quantity: x.quantity - 1 }
+            : x
+        )
+        .filter(x => x.quantity > 0)
+      )
+    }>−</button>
+  </div>
+))}
+
+
+          <h3>Итого: {cartTotal} сом</h3>
+
+{cartTotal >= 2000 && (
+  <div style={{
+    background: '#242424',
+    border: '1px solid #ff6b00',
+    borderRadius: '12px',
+    padding: '14px',
+    marginTop: '12px',
+    color: '#ff8a00'
+  }}>
+    🎁 Поздравляем! Вам положена бесплатная Coca-Cola 1 литр!
+  </div>
+)}
+
+          <label>
+            Адрес доставки
+            <input
+              value={address}
+              onChange={e => setAddress(e.target.value)}
+              placeholder="Введите ваш адрес"
+            />
+          </label>
+
+          <a
+            className="primary-btn"
+            style={{ display: 'block', textAlign: 'center', marginTop: 20 }}
+            href={`https://wa.me/996506265265?text=${encodeURIComponent(
+              'Здравствуйте! Хочу оформить заказ:\n' +
+              cart.map(item =>
+  `${item.name}${item.variant === 35 || item.variant === 40
+    ? ` (${item.variant} см)`
+    : item.variant === 'large'
+      ? ' (Большая)'
+      : item.variant === 'classic'
+        ? ' (Классическая)'
+        : ''} — ${item.quantity} шт. × ${item.price} сом`
+).join('\n') +
+(cartTotal >= 2000
+  ? '\n🎁 Бесплатная Coca-Cola 1 л — 1 шт.'
+  : '') +
+              '\nИтого: ' +
+              cartTotal +
+              ' сом\nАдрес: ' + address
+            )}`}
+            target="_blank"
+            rel="noreferrer"
+            onClick={e => {
+              if (!cart.length || !address.trim()) {
+                e.preventDefault();
+                setNotice('Добавьте товары и укажите адрес');
+              }
+            }}
+          >
+            WhatsApp — оформить заказ
+          </a>
+        </>
+      )}
+    </section>
+  </div>
+)}
+
 {notice && (
+ 
   <div className="toast" onClick={() => setNotice('')}>
     {notice} <X size={15} />
   </div>
