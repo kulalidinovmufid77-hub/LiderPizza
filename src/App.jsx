@@ -20,6 +20,7 @@ const categories = [
   'Роллы',
   'Суши',
   'Комбо'
+  'Хот-доги'
 ];
 
 function App() {
