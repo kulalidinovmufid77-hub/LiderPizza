@@ -288,7 +288,7 @@ return <div className="app">
           {[35, 40].map(size => (
             <button
               key={size}
-              className="admin-link"
+              className="size-option"
               style={{
                 border: '1px solid #ff6b00',
                 background:
@@ -321,7 +321,7 @@ return <div className="app">
           {['large', 'classic'].map(size => (
             <button
               key={size}
-              className="admin-link"
+              className="size-option"
               style={{
                 border: '1px solid #ff6b00',
                 background:
