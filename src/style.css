@@ -18,3 +18,69 @@
     min-width: 62px;
   }
 }
+
+/* LIDER PIZZA — MOBILE FIRST */
+@media (max-width: 540px) {
+
+  .food-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px;
+    align-items: start;
+  }
+
+  .food-card {
+    align-self: start;
+    min-width: 0;
+  }
+
+  .food-image {
+    height: 125px;
+  }
+
+  .food-info {
+    padding: 11px;
+  }
+
+  .food-info h3 {
+    font-size: 14px;
+    line-height: 1.4;
+  }
+
+  .food-info p {
+    min-height: 0;
+    margin-top: 5px;
+  }
+
+  .food-bottom {
+    flex-wrap: wrap;
+    align-items: flex-end;
+    gap: 10px;
+  }
+
+  .food-bottom > div {
+    min-width: 0;
+    max-width: 100%;
+  }
+
+  .food-bottom > div > div {
+    flex-wrap: wrap;
+    max-width: 100%;
+  }
+
+  .size-option {
+    min-width: 0;
+    max-width: 100%;
+    padding: 10px 8px;
+    white-space: normal;
+  }
+
+  .food-bottom .primary-btn {
+    width: 100%;
+  }
+}
+.size-options {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 8px 0;
+}
