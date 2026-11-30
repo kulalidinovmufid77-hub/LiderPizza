@@ -255,7 +255,7 @@ return <div className="app">
     className="primary-btn"
     onClick={() => setCartOpen(true)}
   >
-    🛒 Корзина ({cart.reduce((sum, item) => sum + item.quantity, 0)})
+    🛒 Заказать ({cart.reduce((sum, item) => sum + item.quantity, 0)})
   </button>
 </div>
 
